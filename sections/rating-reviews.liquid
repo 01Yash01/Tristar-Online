@@ -3,7 +3,8 @@
   Renders the review content behind the rating badge: the rating breakdown and recent reviews for the
   panel, and the review popup cards. It is never placed on a page; `assets/rating-badge.js` fetches it
   through the Section Rendering API when the panel opens or the first popup is due, so the large
-  Judge.me review metafield is only read on demand. Styles live in `snippets/rating-badge.liquid`.
+  Judge.me review metafield is only read on demand. Reviews about another store's products, shared
+  through a Judge.me store group, are skipped. Styles live in `snippets/rating-badge.liquid`.
   @example
   <!-- /?section_id=rating-reviews -->
 {% endcomment %}
@@ -79,6 +80,12 @@
           break
         endif
         if review.rating < min_rating or review.body == blank
+          continue
+        endif
+        capture other_store
+          render 'review-from-other-store', review: review
+        endcapture
+        if other_store != blank
           continue
         endif
         assign shown = shown | plus: 1
@@ -182,6 +189,12 @@
         break
       endif
       if review.rating < min_rating or review.body == blank
+        continue
+      endif
+      capture other_store
+        render 'review-from-other-store', review: review
+      endcapture
+      if other_store != blank
         continue
       endif
       assign shown = shown | plus: 1

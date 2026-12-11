@@ -1,0 +1,33 @@
+{%- doc -%}
+  Outputs `true` when a Judge.me review is about a product on another store's website, and nothing
+  otherwise. Judge.me shares reviews between the stores in a store group, so this shop's review data
+  can hold reviews written on another store; their product link points at that store's domain.
+  Reviews without a full link count as this shop's. `assets/store-reviews.js` applies the same rule
+  to reviews it loads from Judge.me's feed, so keep the two in step.
+
+  @param {object} review - A Judge.me review from the `reviews_grid` shop metafield
+
+  @example
+  {%- capture other_store -%}{% render 'review-from-other-store', review: review %}{%- endcapture -%}
+{%- enddoc -%}
+
+{%- liquid
+  if review.product_url contains '://'
+    assign host = review.product_url | split: '://' | last | split: '/' | first | split: '?' | first | split: ':' | first | downcase
+    assign prefix = host | slice: 0, 4
+    if prefix == 'www.'
+      assign host = host | remove_first: 'www.'
+    endif
+
+    assign primary = shop.domain | downcase
+    assign prefix = primary | slice: 0, 4
+    if prefix == 'www.'
+      assign primary = primary | remove_first: 'www.'
+    endif
+    assign permanent = shop.permanent_domain | downcase
+
+    if host != primary and host != permanent
+      echo 'true'
+    endif
+  endif
+-%}

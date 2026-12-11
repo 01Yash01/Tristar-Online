@@ -34,6 +34,7 @@ const SORT_PARAMS = {
  * @property {string[]} photos - Photo URLs without size parameters
  * @property {{ title: string, url: string | null } | null} product
  * @property {boolean} storeReview
+ * @property {boolean} otherStore - About another store's product, shared through a Judge.me store group
  * @property {string} reply
  */
 
@@ -44,7 +45,8 @@ const SORT_PARAMS = {
  *
  * Feed reviews are read out of the feed's HTML in an inert document, and cards are built from the
  * section's `<template>` using text and checked URLs only, so nothing from the feed is inserted as
- * HTML.
+ * HTML. Reviews about another store's products are skipped, by the same rule as
+ * `snippets/review-from-other-store.liquid`; they still count as seen for paging.
  *
  * @typedef {object} StoreReviewsRefs
  * @property {HTMLUListElement} list
@@ -79,9 +81,17 @@ class StoreReviewsComponent extends Component {
 
   #complete = false;
 
-  /** IDs of the reviews shown, so a review that moved between pages isn't shown twice */
+  /** IDs of the reviews seen, shown or skipped, so a review that moved between pages isn't shown twice */
   /** @type {Set<string>} */
   #ids = new Set();
+
+  /** IDs of the reviews skipped because they are about another store's products */
+  /** @type {Set<string>} */
+  #skipped = new Set();
+
+  /** This shop's domains, without "www." */
+  /** @type {Set<string>} */
+  #hosts = new Set();
 
   /** @type {AbortController | null} */
   #controller = null;
@@ -115,7 +125,9 @@ class StoreReviewsComponent extends Component {
 
     this.#total = Number(this.dataset.total) || 0;
     this.#counts = parseCounts(this.dataset.counts ?? '');
-    this.#ids = new Set();
+    this.#hosts = new Set((this.dataset.shopHosts ?? '').split(/\s+/).filter(Boolean).map(bareHost));
+    this.#skipped = new Set((this.dataset.otherStoreIds ?? '').split(/\s+/).filter(Boolean));
+    this.#ids = new Set(this.#skipped);
     for (const card of list.querySelectorAll('.store-review[data-review-id]')) {
       if (card instanceof HTMLElement && card.dataset.reviewId) this.#ids.add(card.dataset.reviewId);
     }
@@ -255,6 +267,7 @@ class StoreReviewsComponent extends Component {
         page,
         rating: this.#rating,
         sort: this.#sort,
+        hosts: this.#hosts,
         signal: controller.signal,
       });
       if (controller.signal.aborted || !this.isConnected) return;
@@ -285,7 +298,10 @@ class StoreReviewsComponent extends Component {
     const refocus = append || Boolean(error?.contains(document.activeElement));
     if (error) error.hidden = true;
 
-    if (!append) this.#ids.clear();
+    if (!append) {
+      this.#ids.clear();
+      this.#skipped.clear();
+    }
 
     const fragment = document.createDocumentFragment();
     /** @type {HTMLElement[]} */
@@ -293,6 +309,10 @@ class StoreReviewsComponent extends Component {
     for (const review of reviews) {
       if (this.#ids.has(review.id)) continue;
       this.#ids.add(review.id);
+      if (review.otherStore) {
+        this.#skipped.add(review.id);
+        continue;
+      }
       const item = this.#buildCard(review);
       if (!item) continue;
       cards.push(item);
@@ -311,7 +331,7 @@ class StoreReviewsComponent extends Component {
     this.#complete = reviews.length < PAGE_SIZE || this.#ids.size >= this.#total;
 
     if (more) more.hidden = this.#complete;
-    if (empty) empty.hidden = this.#ids.size > 0;
+    if (empty) empty.hidden = this.#ids.size > this.#skipped.size;
     this.#updateCount();
     this.#measure(cards);
 
@@ -504,8 +524,8 @@ class StoreReviewsComponent extends Component {
   }
 
   #updateCount() {
-    const shown = this.#ids.size;
-    const total = Math.max(this.#total, shown);
+    const shown = this.#ids.size - this.#skipped.size;
+    const total = Math.max(this.#total - this.#skipped.size, shown);
     const rule = new Intl.PluralRules(document.documentElement.lang || undefined).select(total);
     const template = rule === 'one' ? this.dataset.showingOne : this.dataset.showingOther;
 
@@ -555,10 +575,10 @@ class StoreReviewsComponent extends Component {
 }
 
 /**
- * @param {{ shop: string, page: number, rating: number, sort: string, signal: AbortSignal }} options
+ * @param {{ shop: string, page: number, rating: number, sort: string, hosts: Set<string>, signal: AbortSignal }} options
  * @returns {Promise<{ reviews: FeedReview[], total: number | null }>}
  */
-async function fetchFeed({ shop, page, rating, sort, signal }) {
+async function fetchFeed({ shop, page, rating, sort, hosts, signal }) {
   const params = new URLSearchParams({
     review_type: 'all-reviews',
     shop_domain: shop,
@@ -577,14 +597,15 @@ async function fetchFeed({ shop, page, rating, sort, signal }) {
   // The first page of a view also reports how many reviews it holds
   const total = Number(data.number_of_shop_reviews) + Number(data.number_of_product_reviews);
 
-  return { reviews: parseFeed(data.html), total: Number.isFinite(total) ? total : null };
+  return { reviews: parseFeed(data.html, hosts), total: Number.isFinite(total) ? total : null };
 }
 
 /**
  * @param {string} html - Review markup from the feed
+ * @param {Set<string>} hosts - This shop's domains, without "www."
  * @returns {FeedReview[]}
  */
-function parseFeed(html) {
+function parseFeed(html, hosts) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   /** @type {FeedReview[]} */
   const reviews = [];
@@ -601,6 +622,7 @@ function parseFeed(html) {
     /** @type {FeedReview['product']} */
     let product = null;
     const productLink = element.querySelector('a.jdgm-rev__prod-link');
+    const otherStore = isOtherStore(productLink?.getAttribute('href') ?? null, hosts);
     if (productLink) {
       const path = sitePath(productLink.getAttribute('href'));
       if (path === '/') {
@@ -631,6 +653,7 @@ function parseFeed(html) {
       photos,
       product,
       storeReview,
+      otherStore,
       reply: blockText(reply),
     });
   }
@@ -680,6 +703,26 @@ function sitePath(href) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a review's product link is a full link to a site other than this shop's domains
+ * @param {string | null} href
+ * @param {Set<string>} hosts - This shop's domains, without "www."
+ */
+function isOtherStore(href, hosts) {
+  if (!href || !hosts.size || !href.includes('://')) return false;
+  try {
+    return !hosts.has(bareHost(new URL(href).hostname));
+  } catch {
+    return false;
+  }
+}
+
+/** @param {string} host */
+function bareHost(host) {
+  const lower = host.toLowerCase();
+  return lower.startsWith('www.') ? lower.slice(4) : lower;
 }
 
 /** @param {string} path - Starts with "/" */

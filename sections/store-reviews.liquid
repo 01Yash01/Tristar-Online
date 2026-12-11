@@ -6,8 +6,9 @@
   from the Judge.me shop metafields, so they show without JavaScript and search engines can read
   them. `assets/store-reviews.js` loads the rest, other sort orders and star filters from Judge.me's
   public review feed (the one its free All Reviews widget reads), and opens customer photos in a
-  viewer. Card markup is `snippets/store-review-card.liquid`; star styles come from
-  `snippets/rating-badge-styles.liquid`.
+  viewer. Reviews about another store's products, shared through a Judge.me store group, are left
+  out (`snippets/review-from-other-store.liquid`). Card markup is `snippets/store-review-card.liquid`;
+  star styles come from `snippets/rating-badge-styles.liquid`.
   @example
   <!-- templates/page.judgeme_all_reviews.json, the template the Reviews page already uses -->
 {% endcomment %}
@@ -45,6 +46,22 @@
     assign positive_percent = positive_count | times: 100.0 | divided_by: review_count | round
   endif
 
+  # Judge.me shares reviews across a store group; reviews about another store's products are skipped.
+  # The script gets their IDs so its paging still counts them as seen.
+  assign other_store_ids = ''
+  assign other_store_count = 0
+  for review in reviews
+    capture other_store
+      render 'review-from-other-store', review: review
+    endcapture
+    if other_store != blank and review.uuid != blank
+      assign other_store_ids = other_store_ids | append: review.uuid | append: ' '
+      assign other_store_count = other_store_count | plus: 1
+    endif
+  endfor
+  assign shown_count = reviews.size | minus: other_store_count
+  assign shown_total = review_count | minus: other_store_count | at_least: shown_count
+
   assign heading = section.settings.heading | default: page.title
   assign summary_heading_id = 'StoreReviewsSummary-' | append: section.id
   assign photos_heading_id = 'StoreReviewsPhotos-' | append: section.id
@@ -62,6 +79,12 @@
       {%- liquid
         if photo_total >= photo_limit
           break
+        endif
+        capture other_store
+          render 'review-from-other-store', review: review
+        endcapture
+        if other_store != blank
+          continue
         endif
 
         # Only Judge.me-hosted photos: photos on imported reviews can point at sites that no longer serve them
@@ -119,6 +142,8 @@
   "
   data-section-id="{{ section.id }}"
   data-shop-domain="{{ shop.permanent_domain }}"
+  data-shop-hosts="{{ shop.domain | escape }} {{ shop.permanent_domain | escape }}"
+  data-other-store-ids="{{ other_store_ids | strip | escape }}"
   data-total="{{ review_count }}"
   data-counts="{{ counts }}"
   data-showing-one="{{ 'content.store_reviews_showing' | t: count: 1, shown: '[shown]', total: '[total]' }}"
@@ -295,7 +320,7 @@
                   ref="count"
                   role="status"
                 >
-                  {{- 'content.store_reviews_showing' | t: count: review_count, shown: reviews.size, total: review_count -}}
+                  {{- 'content.store_reviews_showing' | t: count: shown_total, shown: shown_count, total: shown_total -}}
                 </p>
                 <button
                   type="button"
@@ -353,6 +378,9 @@
               ref="list"
             >
               {%- for review in reviews -%}
+                {%- if review.uuid != blank and other_store_ids contains review.uuid -%}
+                  {%- continue -%}
+                {%- endif -%}
                 {% render 'store-review-card', review: review, section_id: section.id %}
               {%- endfor -%}
             </ul>
