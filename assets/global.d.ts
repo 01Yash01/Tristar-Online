@@ -33,6 +33,13 @@ declare global {
     template: {
       name: string;
     };
+    /** Theme settings > Search. */
+    search?: {
+      /** Search results: exact matches only. */
+      exact: boolean;
+      /** Words that mean the same: one line per group, terms separated by commas. */
+      wordList?: string;
+    };
     popoverPolyfillReady: Promise<void>;
     supportsNativePopover: boolean;
   }

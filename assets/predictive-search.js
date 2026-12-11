@@ -5,6 +5,7 @@ import { morph } from '@theme/morph';
 import { RecentlyViewed } from '@theme/recently-viewed-products';
 import { DialogCloseEvent, DialogOpenEvent, DialogComponent } from '@theme/dialog';
 import { SearchUpdateEvent } from '@shopify/events';
+import { exactSearchUrlForTypedWords } from '@theme/search-exact';
 
 /**
  * A custom element that allows the user to search for resources available on the store.
@@ -234,13 +235,19 @@ class PredictiveSearchComponent extends Component {
           event.preventDefault();
           this.#currentItem?.querySelector('a')?.click();
         } else {
+          // Navigate here instead of letting the form submit as well.
+          event.preventDefault();
           const searchUrl = new URL(Theme.routes.search_url, location.origin);
           searchUrl.searchParams.set('q', this.refs.searchInput.value);
           // Match the form submit so partial words ("iph") still find products.
           searchUrl.searchParams.set('options[prefix]', 'last');
           const unavailableProducts = this.#unavailableProducts;
           if (unavailableProducts) searchUrl.searchParams.set('options[unavailable_products]', unavailableProducts);
-          window.location.href = searchUrl.toString();
+          // Theme settings > Search can ask for exact matches only; an unfinished last word ("iph") is completed.
+          exactSearchUrlForTypedWords(searchUrl).then(
+            (exactUrl) => window.location.assign(exactUrl ?? searchUrl),
+            () => window.location.assign(searchUrl)
+          );
         }
         break;
       }
