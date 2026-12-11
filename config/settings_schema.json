@@ -2461,6 +2461,71 @@
     "name": "t:names.search",
     "settings": [
       {
+        "type": "select",
+        "id": "search_results_match",
+        "label": "t:settings.search_results_match",
+        "info": "t:info.search_results_match",
+        "options": [
+          {
+            "value": "exact",
+            "label": "t:options.search_results_exact"
+          },
+          {
+            "value": "standard",
+            "label": "t:options.search_results_standard"
+          }
+        ],
+        "default": "exact"
+      },
+      {
+        "type": "textarea",
+        "id": "search_word_list",
+        "label": "t:settings.search_word_list",
+        "info": "t:info.search_word_list",
+        "default": "ps5, playstation 5\nps4, playstation 4\ntv, television\nairfryer, air fryer\nfridge, refrigerator",
+        "visible_if": "{{ settings.search_results_match == 'exact' }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "search_main_products_first",
+        "label": "t:settings.search_main_products_first",
+        "info": "t:info.search_main_products_first",
+        "default": true,
+        "visible_if": "{{ settings.search_results_match == 'exact' }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "search_top_matches",
+        "label": "t:settings.search_top_matches",
+        "info": "t:info.search_top_matches",
+        "default": true,
+        "visible_if": "{{ settings.search_results_match == 'exact' }}"
+      },
+      {
+        "type": "range",
+        "id": "search_top_matches_count",
+        "label": "t:settings.search_top_matches_count",
+        "min": 2,
+        "max": 12,
+        "step": 1,
+        "default": 8,
+        "visible_if": "{{ settings.search_results_match == 'exact' and settings.search_top_matches }}"
+      },
+      {
+        "type": "collection",
+        "id": "search_top_matches_collection",
+        "label": "t:settings.search_top_matches_collection",
+        "info": "t:info.search_top_matches_collection"
+      },
+      {
+        "type": "textarea",
+        "id": "search_accessory_words",
+        "label": "t:settings.search_accessory_words",
+        "info": "t:info.search_accessory_words",
+        "default": "accessories, case, cover, protector, charger, cable, adapter, hub, dock, band, strap, mount, holder, stand, sleeve, skin, film, replacement, parts",
+        "visible_if": "{{ settings.search_results_match == 'exact' and settings.search_main_products_first or settings.search_results_match == 'exact' and settings.search_top_matches }}"
+      },
+      {
         "type": "collection",
         "id": "empty_state_collection",
         "label": "t:settings.empty_state_collection",
