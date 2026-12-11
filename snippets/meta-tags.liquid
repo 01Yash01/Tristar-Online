@@ -19,7 +19,16 @@
 >
 
 {%- liquid
-  assign og_title = page_title | default: shop.name
+  # Exact search sends Shopify a longer query, and Shopify puts it in the search page title; show the shopper's words
+  assign title_text = page_title
+  if request.page_type == 'search' and search.terms != blank
+    capture search_words
+      render 'search-words'
+    endcapture
+    assign title_text = page_title | replace: search.terms, search_words
+  endif
+
+  assign og_title = title_text | default: shop.name
   assign og_url = canonical_url | default: request.origin
   assign og_type = 'website'
   assign og_description = page_description | default: shop.description | default: shop.name
@@ -104,10 +113,10 @@
 >
 
 <title>
-  {{ page_title }}
+  {{ title_text }}
   {%- if current_tags %} &ndash; tagged "{{ current_tags | join: ', ' }}"{% endif -%}
   {%- if current_page != 1 %} &ndash; Page {{ current_page }}{% endif -%}
-  {%- unless page_title contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}
+  {%- unless title_text contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}
 </title>
 
 <link

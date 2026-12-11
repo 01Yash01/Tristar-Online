@@ -1,4 +1,15 @@
+{%- liquid
+  # The shopper's own words, also when exact search sent Shopify a longer query
+  capture search_words
+    render 'search-words'
+  endcapture
+  assign search_words = search_words | strip
 
+  capture search_mode
+    render 'search-words', mode: true
+  endcapture
+  assign search_mode = search_mode | strip
+-%}
 
 <script
   src="{{ 'search-page-input.js' | asset_url }}"
@@ -38,6 +49,14 @@
       value="product"
       type="hidden"
     >
+    {%- comment -%} Like the header search: Shopify leaves sold out products out, so counts and pages stay right {%- endcomment -%}
+    {%- if settings.hide_sold_out_products -%}
+      <input
+        name="options[unavailable_products]"
+        type="hidden"
+        value="hide"
+      >
+    {%- endif -%}
     <input
       class="search-page-input"
       id="SearchPageInput--{{ block.id }}"
@@ -45,7 +64,7 @@
       name="q"
       ref="searchPageInput"
       on:keydown="/handleKeyDown"
-      value="{{ search.terms | escape }}"
+      value="{{ search_words | escape }}"
       placeholder="{{ 'content.search_input_placeholder' | t }}"
     >
     <a
@@ -62,10 +81,11 @@
     </a>
   </search-page-input-component>
 
-  {% if search.results.size == 0 and search.terms != blank %}
+  {% comment %} With no exact matches, the search results section shows its own message and suggestions {% endcomment %}
+  {% if search.results.size == 0 and search.terms != blank and search_mode != 'exact' %}
     <div class="search-results__no-results">
       <p>
-        {{ 'content.search_results_no_results_check_spelling' | t: terms: search.terms }}
+        {{ 'content.search_results_no_results_check_spelling' | t: terms: search_words }}
       </p>
     </div>
   {% endif %}

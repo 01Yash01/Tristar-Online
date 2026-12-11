@@ -9,6 +9,7 @@
   @param {boolean} [enable_infinite_scroll] - Whether to enable infinite scroll (default: true)
   @param {boolean} [empty_state] - When there are no products, show the collection-empty-state message instead of the filter message
   @param {string} [empty_picks] - Product grid list items to show under the empty-state message
+  @param {string} [before_grid] - Content shown above the grid's title and products, such as search top matches
 {%- enddoc -%}
 
 {%- liquid
@@ -172,6 +173,7 @@
         <span ref="viewMorePrevious"></span>
       {% endif %}
 
+      {{ before_grid }}
       {% if title %}
         <h4 class="main-collection-grid__title">{{ title }}</h4>
       {% endif %}

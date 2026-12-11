@@ -1,0 +1,45 @@
+{%- doc -%}
+  Outputs what the shopper searched for. With exact search results on, `assets/search-exact.js` sends Shopify a
+  query such as `(title:macbook OR vendor:macbook OR product_type:macbook OR title:macbookair ...) AND
+  (title:air OR ...)`; this reads the words back out ("macbook air") for search boxes, messages and the page title. Any other search outputs
+  `search.terms` unchanged, and pages without a search output nothing. The output is plain text: escape it in HTML.
+
+  @param {boolean} [mode] - Outputs `exact` for a query built by exact search, otherwise `standard`, instead of the words.
+
+  @example
+  {%- capture search_words -%}{% render 'search-words' %}{%- endcapture -%}
+  {%- capture search_mode -%}{% render 'search-words', mode: true %}{%- endcapture -%}
+{%- enddoc -%}
+
+{%- liquid
+  assign terms = search.terms | default: ''
+  assign terms_start = terms | slice: 0, 7
+  assign is_exact = false
+  if terms_start == '(title:' and terms contains ' OR product_type:'
+    assign is_exact = true
+  endif
+
+  if mode
+    if is_exact
+      echo 'exact'
+    else
+      echo 'standard'
+    endif
+  elsif is_exact
+    # Each word is one "(title:word OR vendor:word OR product_type:word ...)" group, joined with AND. The group
+    # starts with the word typed; words that mean the same follow it, and their phrases use spaces, not AND.
+    assign words = ''
+    assign groups = terms | split: ' AND '
+    for group in groups
+      assign word = group | remove_first: '(title:' | split: ' OR ' | first
+      if forloop.first
+        assign words = word
+      else
+        assign words = words | append: ' ' | append: word
+      endif
+    endfor
+    echo words
+  else
+    echo terms
+  endif
+-%}

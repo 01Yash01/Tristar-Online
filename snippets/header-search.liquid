@@ -34,6 +34,11 @@
   endfor
   assign hint_terms = hint_terms | split: '||' | compact
 
+  # The shopper's own words, also when exact search sent Shopify a longer query
+  capture search_words
+    render 'search-words'
+  endcapture
+
   assign class = 'header-search header-search--' | append: style
   if variant != 'both'
     assign class = class | append: ' header-search--' | append: variant
@@ -78,7 +83,7 @@
         class="header-search__input"
         type="search"
         name="q"
-        value="{{ search.terms | escape }}"
+        value="{{ search_words | strip | escape }}"
         placeholder="{{ 'content.search_bar_placeholder' | t }}"
         autocomplete="off"
         enterkeyhint="search"

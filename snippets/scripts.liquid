@@ -20,6 +20,7 @@
       "@theme/product-form": "{{ 'product-form.js' | asset_url }}",
       "@theme/recently-viewed-products": "{{ 'recently-viewed-products.js' | asset_url }}",
       "@theme/scrolling": "{{ 'scrolling.js' | asset_url }}",
+      "@theme/search-exact": "{{ 'search-exact.js' | asset_url }}",
       "@theme/section-renderer": "{{ 'section-renderer.js' | asset_url }}",
       "@theme/section-hydration": "{{ 'section-hydration.js' | asset_url }}",
       "@theme/money-formatting": "{{ 'money-formatting.js' | asset_url }}",
@@ -149,6 +150,16 @@
     src="{{ 'cart-discount.js' | asset_url }}"
     type="module"
     fetchpriority="low"
+  ></script>
+{% endif %}
+{%- comment -%}
+  Exact search results: every page has search forms, so the rewrite runs everywhere. predictive-search.js
+  imports the same module for its Enter key.
+{%- endcomment -%}
+{% if settings.search_results_match == 'exact' %}
+  <script
+    src="{{ 'search-exact.js' | asset_url }}"
+    type="module"
   ></script>
 {% endif %}
 {% if settings.back_to_top_enabled %}
@@ -329,6 +340,10 @@
     },
     template: {
       name: '{{ template }}',
+    },
+    search: {
+      exact: {% if settings.search_results_match == 'exact' %}true{% else %}false{% endif %},
+      wordList: {{ settings.search_word_list | default: '' | json }},
     },
   };
 </script>

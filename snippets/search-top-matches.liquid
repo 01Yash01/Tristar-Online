@@ -1,0 +1,54 @@
+{%- doc -%}
+  Renders the Top matches row above exact search results that need more than one page: the main products for the
+  search as a carousel, so "iphone" shows phones before the cases and cables that fill Shopify's first pages.
+  `sections/search-results.liquid` picks the products (Theme settings > Search > Show top matches).
+
+  @param {string[]} slides - Product card markup for each product
+  @param {object} section - The search results section, for its card gaps and width
+
+  @example
+  {% render 'search-top-matches', slides: top_match_slides, section: section %}
+{%- enddoc -%}
+
+{% render 'resource-list-styles' %}
+
+<section
+  class="search-top-matches"
+  aria-labelledby="SearchTopMatches-{{ section.id }}"
+>
+  <h2
+    id="SearchTopMatches-{{ section.id }}"
+    class="search-top-matches__title main-collection-grid__title h4"
+  >
+    {{ 'content.search_top_matches' | t }}
+  </h2>
+  <div
+    class="resource-list search-top-matches__list"
+    style="
+      --resource-list-column-gap-desktop: {{ section.settings.columns_gap_horizontal }}px;
+      --resource-list-row-gap-desktop: {{ section.settings.columns_gap_vertical }}px;
+      --column-count: 4;
+    "
+  >
+    {% render 'resource-list-carousel',
+      ref: 'topMatchesCarousel',
+      slides: slides,
+      slide_count: slides.size,
+      settings: section.settings
+    %}
+  </div>
+</section>
+
+{% stylesheet %}
+  .search-top-matches {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-md);
+    min-width: 0;
+    margin-block-end: var(--margin-4xl);
+  }
+
+  .search-top-matches__title {
+    margin: 0;
+  }
+{% endstylesheet %}

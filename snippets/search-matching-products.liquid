@@ -1,0 +1,310 @@
+{%- doc -%}
+  Outputs products for exact search results (Theme settings > Search) as `id:rank` pairs separated by commas, in
+  the order to show them. Rank 1 is a main product such as a phone or laptop: from the brand searched, or named
+  starting with the words searched. Rank 3 is an accessory made for the product searched: its name says
+  "Case for iPhone 16", or its product type has an accessory word. Rank 2 is the rest. Each rank keeps the
+  products' own order.
+
+  With `filter`, it also leaves out products whose name, brand or product type lacks a word, for the search
+  dropdown: earlier words must be whole words, in singular or plural; the last word, which the shopper may still
+  be typing, can be the start of a word ("iph" finds "iPhone"). A word joined with its neighbour counts for both
+  ("mac book" finds "MacBook"), and a product named with a term from Words that mean the same also matches the
+  other terms on that line. Filler words such as "for" are skipped while other words remain, as in
+  `assets/search-exact.js`. The results page doesn't filter, because Shopify has already matched there.
+
+  @param {object[]} products - The products, for example `predictive_search.resources.products`
+  @param {string} terms - The shopper's words
+  @param {boolean} [filter] - Leave out products that lack a word
+  @param {boolean} [order] - Put main products first and accessories last, unless the words name an accessory
+
+  @example
+  {%- capture product_ranks -%}
+    {% render 'search-matching-products', products: predictive_search.resources.products, terms: predictive_search.terms, filter: true, order: true %}
+  {%- endcapture -%}
+{%- enddoc -%}
+
+{%- liquid
+  # Characters that separate words. Hyphens and plus signs split words in Shopify search too; dots stay inside numbers such as 13.3
+  assign separators = '- – — ( ) [ ] , / \ + & : ; " “ ” ‘ ’ ! ? * # _ ~ < > = @ $ ^ …' | split: ' '
+  assign filler_words = 'and or not the for with of to in on at by from an' | split: ' '
+  # Words that come before the product an accessory is made for
+  assign accessory_markers = ' for , compatible , suitable , fits ' | split: ','
+
+  # The words typed, in lowercase
+  assign typed = terms | downcase | append: ' ' | replace: "'s ", ' ' | replace: '’s ', ' ' | replace: "'", ' '
+  for separator in separators
+    assign typed = typed | replace: separator, ' '
+  endfor
+  assign typed = ' ' | append: typed | replace: '. ', ' ' | replace: ' .', ' '
+  assign typed_words = typed | split: ' '
+
+  assign all_words = ''
+  assign content_words = ''
+  for word in typed_words
+    if word == blank
+      continue
+    endif
+    assign all_words = all_words | append: ' ' | append: word
+    unless filler_words contains word
+      assign content_words = content_words | append: ' ' | append: word
+    endunless
+  endfor
+  if content_words == blank
+    assign content_words = all_words
+  endif
+  assign words = content_words | split: ' ' | compact
+  assign last_index = words.size | minus: 1
+  assign first_word = words.first
+  assign typed_text = words | join: ' ' | prepend: ' ' | append: ' '
+
+  # Each word's singular and plural forms, for whole-word matches
+  assign word_forms = ''
+  for word in words
+    capture forms
+      render 'search-word-forms', word: word
+    endcapture
+    assign word_forms = word_forms | append: forms | append: ';'
+  endfor
+  assign word_forms = word_forms | split: ';'
+
+  # Words that mean the same: each line's terms in lowercase, separated by commas
+  assign word_list = ''
+  if filter
+    assign lines = settings.search_word_list | default: '' | newline_to_br | split: '<br />'
+    for line in lines
+      assign line_text = line | downcase | replace: '=', ','
+      for separator in separators
+        if separator != ','
+          assign line_text = line_text | replace: separator, ' '
+        endif
+      endfor
+      assign line_terms = line_text | split: ','
+      assign clean_line = ''
+      for term in line_terms
+        assign clean_term = term | split: ' ' | join: ' '
+        if clean_term != blank
+          assign clean_line = clean_line | append: clean_term | append: ','
+        endif
+      endfor
+      if clean_line contains ','
+        assign word_list = word_list | append: clean_line | append: ';'
+      endif
+    endfor
+  endif
+  assign word_list = word_list | split: ';'
+
+  # Accessory words and their plurals; a search for one of them keeps Shopify's order
+  assign accessory_forms = ''
+  if order
+    # A phrase such as "screen protector" stays whole; a single word adds its plural forms
+    assign accessory_entries = settings.search_accessory_words | default: '' | downcase | split: ','
+    for entry in accessory_entries
+      assign accessory = entry | split: ' ' | join: ' '
+      if accessory == blank
+        continue
+      endif
+      if accessory contains ' '
+        assign accessory_forms = accessory_forms | append: accessory | append: '|'
+      else
+        capture forms
+          render 'search-word-forms', word: accessory
+        endcapture
+        assign forms = forms | split: ' ' | join: '|'
+        assign accessory_forms = accessory_forms | append: forms | append: '|'
+      endif
+    endfor
+  endif
+  assign accessory_forms = accessory_forms | split: '|'
+
+  if order
+    for forms in word_forms
+      assign forms_list = forms | split: ' '
+      for form in forms_list
+        if accessory_forms contains form
+          assign order = false
+          break
+        endif
+      endfor
+    endfor
+  endif
+
+  assign rank_1 = ''
+  assign rank_2 = ''
+  assign rank_3 = ''
+
+  for product in products
+    # Name, brand and product type in lowercase, words separated by single spaces
+    assign combined = product.title | append: ' |||| ' | append: product.vendor | append: ' |||| ' | append: product.type
+    assign combined = combined | downcase | append: ' ' | replace: "'s ", ' ' | replace: '’s ', ' ' | replace: "'", ' '
+    for separator in separators
+      assign combined = combined | replace: separator, ' '
+    endfor
+    assign combined = ' ' | append: combined | replace: '. ', ' ' | replace: ' .', ' '
+    assign parts = combined | split: '||||'
+    assign title_text = parts[0] | split: ' ' | join: ' ' | prepend: ' ' | append: ' '
+    assign vendor_text = parts[1] | split: ' ' | join: ' '
+    assign type_text = parts[2] | split: ' ' | join: ' ' | prepend: ' ' | append: ' '
+
+    if filter
+      assign text = title_text | append: vendor_text | append: type_text | append: ' '
+      # A product named with a term from Words that mean the same also has that line's other terms
+      for line in word_list
+        assign line_terms = line | split: ','
+        for term in line_terms
+          assign needle = ' ' | append: term | append: ' '
+          if text contains needle
+            assign text = text | append: ' ' | append: line | replace: ',', ' ' | append: ' '
+            break
+          endif
+        endfor
+      endfor
+
+      assign matched = true
+      for word in words
+        assign index = forloop.index0
+        assign word_matched = false
+
+        if index == last_index
+          # Still being typed: the start of any word
+          assign needle = ' ' | append: word
+          if text contains needle
+            assign word_matched = true
+          endif
+        endif
+
+        unless word_matched
+          assign forms_list = word_forms[index] | split: ' '
+          for form in forms_list
+            assign needle = ' ' | append: form | append: ' '
+            if text contains needle
+              assign word_matched = true
+              break
+            endif
+          endfor
+        endunless
+
+        # Joined with the next or previous word ("mac book" and "MacBook")
+        unless word_matched
+          if index < last_index
+            assign next_index = index | plus: 1
+            assign needle = ' ' | append: word | append: words[next_index]
+            if next_index != last_index
+              assign needle = needle | append: ' '
+            endif
+            if text contains needle
+              assign word_matched = true
+            endif
+          endif
+        endunless
+        unless word_matched
+          if index > 0
+            assign previous_index = index | minus: 1
+            assign needle = ' ' | append: words[previous_index] | append: word
+            if index != last_index
+              assign needle = needle | append: ' '
+            endif
+            if text contains needle
+              assign word_matched = true
+            endif
+          endif
+        endunless
+
+        unless word_matched
+          assign matched = false
+          break
+        endunless
+      endfor
+
+      unless matched
+        continue
+      endunless
+    endif
+
+    assign rank = 2
+    if order
+      # An accessory: its product type has an accessory word, or its name puts the words searched after "for"
+      assign accessory_type = false
+      assign accessory_name = false
+      for form in accessory_forms
+        assign needle = ' ' | append: form | append: ' '
+        if type_text contains needle
+          assign accessory_type = true
+        endif
+        if title_text contains needle
+          assign accessory_name = true
+        endif
+      endfor
+
+      assign made_for = false
+      assign before_marker = title_text
+      assign has_marker = false
+      for marker in accessory_markers
+        if before_marker contains marker
+          assign has_marker = true
+          assign before_marker = before_marker | split: marker | first | default: ''
+        endif
+      endfor
+      if has_marker
+        assign made_for = true
+        for word in words
+          assign needle = ' ' | append: word
+          if before_marker contains needle
+            assign made_for = false
+            break
+          endif
+        endfor
+      endif
+
+      # A main product: from the brand searched, of the type searched, or named starting with the words searched
+      assign vendor_needle = ' ' | append: vendor_text | append: ' '
+      assign vendor_searched = false
+      if vendor_text != blank and typed_text contains vendor_needle
+        assign vendor_searched = true
+      endif
+
+      assign type_searched = false
+      for word in words
+        assign needle = ' ' | append: word
+        if type_text contains needle
+          assign type_searched = true
+          break
+        endif
+      endfor
+
+      assign starts_with_words = false
+      assign start_needle = ' ' | append: first_word
+      assign title_start = title_text | slice: 0, start_needle.size
+      assign brand_start_needle = ' ' | append: vendor_text | append: start_needle
+      assign brand_title_start = title_text | slice: 0, brand_start_needle.size
+      if title_start == start_needle or brand_title_start == brand_start_needle
+        assign starts_with_words = true
+      endif
+
+      # The brand searched wins over accessory words in the name, as in "Apple Watch ... Aluminium Case". A name that
+      # starts with the words searched wins over an accessory product type, as in "Apple AirPods Pro" typed "Accessories".
+      if made_for
+        assign rank = 3
+      elsif vendor_searched
+        assign rank = 1
+      elsif starts_with_words and accessory_name == false
+        assign rank = 1
+      elsif accessory_type
+        assign rank = 3
+      elsif type_searched and accessory_name == false
+        assign rank = 1
+      endif
+    endif
+
+    assign pair = product.id | append: ':' | append: rank | append: ','
+    case rank
+      when 1
+        assign rank_1 = rank_1 | append: pair
+      when 3
+        assign rank_3 = rank_3 | append: pair
+      else
+        assign rank_2 = rank_2 | append: pair
+    endcase
+  endfor
+
+  echo rank_1 | append: rank_2 | append: rank_3
+-%}

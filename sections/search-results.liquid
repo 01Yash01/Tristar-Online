@@ -35,11 +35,167 @@
       {% assign products_per_page = section.settings.products_per_page %}
     {% endif %}
 
+    {%- liquid
+      # Exact search results (Theme settings > Search): the shopper's words, read back out of the exact query
+      capture search_mode
+        render 'search-words', mode: true
+      endcapture
+      assign search_mode = search_mode | strip
+      capture search_words
+        render 'search-words'
+      endcapture
+      assign search_words = search_words | strip
+
+      assign relevance_order = false
+      if search.sort_by == blank or search.sort_by == 'relevance'
+        assign relevance_order = true
+      endif
+
+      # Top matches: when exact results need more than one page, the first page shows the main products for the
+      # search in a row above them. Shopify's relevance can leave every phone on the last page of "iphone", so this
+      # reads up to 250 results; best sellers come first when a collection sorted by best selling is chosen.
+      assign show_top_matches = false
+      if search_mode == 'exact' and settings.search_top_matches and relevance_order
+        if search.results_count > products_per_page
+          assign show_top_matches = true
+        endif
+      endif
+      assign top_match_ids = ''
+    -%}
+    {% if show_top_matches %}
+      {% paginate search.results by 250 %}
+        {%- liquid
+          if paginate.current_page == 1
+            # The first page's products: a row that only repeats them isn't shown
+            assign first_page_ids = ','
+            for result in search.results limit: products_per_page
+              assign first_page_ids = first_page_ids | append: result.id | append: ','
+            endfor
+            assign top_match_candidates = search.results | where: 'object_type', 'product' | where: 'available'
+            capture product_ranks
+              render 'search-matching-products', products: top_match_candidates, terms: search_words, order: true
+            endcapture
+            assign rank_pairs = product_ranks | split: ','
+            for rank_pair in rank_pairs
+              assign rank_parts = rank_pair | split: ':'
+              if rank_parts.last == '1'
+                assign top_match_ids = top_match_ids | append: rank_parts.first | append: ','
+              endif
+            endfor
+          endif
+        -%}
+      {% endpaginate %}
+    {% endif %}
+
+    {% if top_match_ids != blank and settings.search_top_matches_collection != blank %}
+      {% paginate settings.search_top_matches_collection.products by 250 %}
+        {%- liquid
+          # Main products that sell best first, in the collection's order, then the rest in order of relevance
+          assign padded_top_match_ids = top_match_ids | prepend: ','
+          assign best_selling_ids = ''
+          assign best_selling_count = 0
+          for best_seller in settings.search_top_matches_collection.products
+            assign id_needle = ',' | append: best_seller.id | append: ','
+            if padded_top_match_ids contains id_needle
+              assign best_selling_ids = best_selling_ids | append: best_seller.id | append: ','
+              assign best_selling_count = best_selling_count | plus: 1
+              if best_selling_count >= settings.search_top_matches_count
+                break
+              endif
+            endif
+          endfor
+          assign padded_best_selling_ids = best_selling_ids | prepend: ','
+          assign other_ids = ''
+          assign top_match_list = top_match_ids | split: ','
+          for top_match_id in top_match_list
+            assign id_needle = ',' | append: top_match_id | append: ','
+            unless padded_best_selling_ids contains id_needle
+              assign other_ids = other_ids | append: top_match_id | append: ','
+            endunless
+          endfor
+          assign top_match_ids = best_selling_ids | append: other_ids
+        -%}
+      {% endpaginate %}
+    {% endif %}
+
+    {%- liquid
+      assign top_matches = ''
+      if top_match_ids != blank
+        assign top_match_list = top_match_ids | split: ','
+        assign adds_later_products = false
+        for top_match_id in top_match_list limit: settings.search_top_matches_count
+          assign id_needle = ',' | append: top_match_id | append: ','
+          unless first_page_ids contains id_needle
+            assign adds_later_products = true
+            break
+          endunless
+        endfor
+        unless adds_later_products
+          assign top_match_ids = ''
+        endunless
+      endif
+    -%}
+    {% if top_match_ids != blank %}
+      {% capture top_match_cards %}
+        {% for top_match_id in top_match_list limit: settings.search_top_matches_count %}
+          {% assign product_id = top_match_id | times: 1 %}
+          {% assign top_match = top_match_candidates | where: 'id', product_id | first %}
+          {% if top_match %}
+            <div class="resource-list__item">
+              {% content_for 'block',
+                type: '_product-card',
+                id: 'product-card',
+                closest.product: top_match,
+                product_view_context: 'search'
+              %}
+            </div>
+            <!--@list/split-->
+          {% endif %}
+        {% endfor %}
+      {% endcapture %}
+      {%- liquid
+        assign top_match_slides = top_match_cards | strip | remove_last: '<!--@list/split-->' | strip
+        assign top_match_slides = top_match_slides | split: '<!--@list/split-->'
+        capture top_matches
+          render 'search-top-matches', slides: top_match_slides, section: section
+        endcapture
+      -%}
+    {% endif %}
+
     {% paginate search.results by products_per_page %}
+      {%- liquid
+        # When exact search results find nothing, suggestions and a link to Shopify's standard results replace the
+        # unrelated products the empty state would otherwise show
+        assign no_exact_matches = false
+        if search.results_count == 0 and search_mode == 'exact'
+          assign no_exact_matches = true
+        endif
+      -%}
       {% if search.results_count > 0 %}
         {% content_for 'block', type: 'filters', id: 'filters', results: search, results_size: search.results_count %}
         {% assign products = search.results | where: 'object_type', 'product' %}
-      {% else %}
+        {%- liquid
+          # Exact results in Shopify's order of relevance: each page puts main products such as phones before the
+          # accessories made for them (Theme settings > Search). Pages load in order, so this works per page.
+          if search_mode == 'exact' and settings.search_main_products_first
+            if relevance_order
+              capture product_ranks
+                render 'search-matching-products', products: products, terms: search_words, order: true
+              endcapture
+              assign ranked_products = '' | split: ''
+              assign rank_pairs = product_ranks | split: ','
+              for rank_pair in rank_pairs
+                assign product_id = rank_pair | split: ':' | first | strip | times: 1
+                assign ranked_product = products | where: 'id', product_id
+                assign ranked_products = ranked_products | concat: ranked_product
+              endfor
+              if ranked_products.size == products.size
+                assign products = ranked_products
+              endif
+            endif
+          endif
+        -%}
+      {% elsif no_exact_matches == false %}
         {% assign collection = settings.empty_state_collection | default: collections.all %}
         {% assign default_title = 'content.search_results_resource_products' | t %}
         {% assign title = settings.empty_state_collection.title | default: default_title %}
@@ -88,14 +244,22 @@
         {% endfor %}
       {% endcapture %}
 
-      {% render 'product-grid',
-        section: section,
-        children: children,
-        products: grid_products,
-        paginate: paginate,
-        enable_infinite_scroll: section.settings.enable_infinite_scroll,
-        title: title
-      %}
+      {% if no_exact_matches %}
+        {% render 'search-no-exact-matches', words: search_words %}
+      {% else %}
+        {% if top_matches != blank %}
+          {% assign title = 'content.search_all_results' | t %}
+        {% endif %}
+        {% render 'product-grid',
+          section: section,
+          children: children,
+          products: grid_products,
+          paginate: paginate,
+          enable_infinite_scroll: section.settings.enable_infinite_scroll,
+          title: title,
+          before_grid: top_matches
+        %}
+      {% endif %}
     {% endpaginate %}
   </div>
 </results-list>

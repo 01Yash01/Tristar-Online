@@ -1,0 +1,169 @@
+{%- doc -%}
+  Shown on the search page when exact search results (Theme settings > Search) find nothing. Instead of unrelated
+  products it offers tips, the trending searches and popular categories from the same settings, and a link to
+  Shopify's standard results, which also match descriptions and add related products. That link carries
+  `data-search-standard`, so `assets/search-exact.js` leaves it as it is.
+
+  @param {string} words - What the shopper searched for, as plain text.
+
+  @example
+  {% render 'search-no-exact-matches', words: 'mackbook' %}
+{%- enddoc -%}
+
+{% render 'pills-styles' %}
+
+{%- liquid
+  assign words = words | strip
+
+  assign trending_list = settings.search_trending_terms | split: ','
+  assign trending_terms = ''
+  for term in trending_list
+    assign stripped = term | strip
+    if stripped != blank
+      assign trending_terms = trending_terms | append: stripped | append: '||'
+    endif
+  endfor
+  assign trending_terms = trending_terms | split: '||' | compact
+
+  # Search options every search link here keeps: partial last words, and sold out products left out when hidden
+  assign search_options = '&options%5Bprefix%5D=last'
+  if settings.hide_sold_out_products
+    assign search_options = search_options | append: '&options%5Bunavailable_products%5D=hide'
+  endif
+
+  assign encoded_words = words | url_encode
+  assign similar_url = routes.search_url | append: '?type=product&q=' | append: encoded_words | append: search_options
+-%}
+
+<div class="search-no-exact">
+  <h2 class="search-no-exact__title h3">{{ 'content.search_no_exact_matches' | t: terms: words }}</h2>
+  <p class="search-no-exact__text">{{ 'content.search_no_exact_matches_tip' | t }}</p>
+
+  {%- if trending_terms.size > 0 -%}
+    <div class="search-no-exact__group">
+      <h3 class="search-no-exact__label">{{ 'content.search_trending' | t }}</h3>
+      <ul
+        class="search-no-exact__pills"
+        role="list"
+      >
+        {%- for term in trending_terms -%}
+          <li>
+            <a
+              class="pills__pill"
+              href="{{ routes.search_url }}?q={{ term | url_encode }}{{ search_options }}"
+            >
+              {{- term | escape -}}
+            </a>
+          </li>
+        {%- endfor -%}
+      </ul>
+    </div>
+  {%- endif -%}
+
+  {%- if settings.search_popular_collections != blank -%}
+    <div class="search-no-exact__group">
+      <h3 class="search-no-exact__label">{{ 'content.search_popular_collections' | t }}</h3>
+      <ul
+        class="search-no-exact__pills"
+        role="list"
+      >
+        {%- for item in settings.search_popular_collections limit: 8 -%}
+          <li>
+            <a
+              class="pills__pill"
+              href="{{ item.url }}"
+            >
+              {{- item.title | escape -}}
+            </a>
+          </li>
+        {%- endfor -%}
+      </ul>
+    </div>
+  {%- endif -%}
+
+  <a
+    class="search-no-exact__similar"
+    href="{{ similar_url }}"
+    data-search-standard
+  >
+    {{- 'content.search_similar_products' | t -}}
+  </a>
+</div>
+
+{% stylesheet %}
+  .search-no-exact {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--padding-lg);
+    inline-size: 100%;
+    max-inline-size: 40rem;
+    margin-inline: auto;
+    padding-block: var(--padding-2xl) var(--padding-6xl);
+    padding-inline: var(--page-margin);
+    text-align: center;
+  }
+
+  .search-no-exact__title,
+  .search-no-exact__text,
+  .search-no-exact__label {
+    margin: 0;
+  }
+
+  .search-no-exact__title {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .search-no-exact__text {
+    max-inline-size: 32rem;
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-70));
+    text-wrap: pretty;
+  }
+
+  .search-no-exact__group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--padding-sm);
+    inline-size: 100%;
+    margin-block-start: var(--padding-xs);
+  }
+
+  .search-no-exact__label {
+    color: rgb(var(--color-foreground-rgb) / var(--opacity-70));
+    font-family: var(--font-body--family);
+    font-size: var(--font-size--sm);
+    font-weight: 600;
+  }
+
+  .search-no-exact__pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .search-no-exact__pills .pills__pill {
+    min-block-size: var(--minimum-touch-target);
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+
+  .search-no-exact__similar {
+    margin-block-start: var(--padding-sm);
+    color: var(--color-foreground);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .search-no-exact__similar:hover {
+    text-decoration-thickness: 2px;
+  }
+{% endstylesheet %}

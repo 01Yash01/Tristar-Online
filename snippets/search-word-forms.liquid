@@ -1,0 +1,52 @@
+{%- doc -%}
+  Outputs a lowercase word's singular and plural forms, separated and surrounded by spaces, so a search word
+  can match either: "case" gives " case cases casees ", "watches" gives " watches watche watch ", "battery"
+  gives " battery batterys batteryes batteries ". Shopify's own search already treats plurals as the same word;
+  this lets theme checks such as `snippets/search-matching-products.liquid` do the same. Words with digits
+  ("16", "s25") keep only their own form, so model numbers stay exact.
+
+  @param {string} word - A lowercase word
+
+  @example
+  {%- capture forms -%}{% render 'search-word-forms', word: 'case' %}{%- endcapture -%}
+{%- enddoc -%}
+
+{%- liquid
+  assign size = word | size
+  assign forms = ' ' | append: word | append: ' '
+
+  assign has_digit = false
+  assign digits = '0,1,2,3,4,5,6,7,8,9' | split: ','
+  for digit in digits
+    if word contains digit
+      assign has_digit = true
+      break
+    endif
+  endfor
+
+  if has_digit == false and size > 2
+    assign ending_3 = word | slice: -3, 3
+    assign ending_2 = word | slice: -2, 2
+    assign ending_1 = word | slice: -1, 1
+
+    if ending_3 == 'ies' and size > 4
+      assign stem = word | remove_last: 'ies'
+      assign forms = forms | append: stem | append: 'y '
+    elsif ending_2 == 'es' and size > 3
+      assign without_s = word | remove_last: 's'
+      assign without_es = word | remove_last: 'es'
+      assign forms = forms | append: without_s | append: ' ' | append: without_es | append: ' '
+    elsif ending_1 == 's' and ending_2 != 'ss' and size > 3
+      assign without_s = word | remove_last: 's'
+      assign forms = forms | append: without_s | append: ' '
+    else
+      assign forms = forms | append: word | append: 's ' | append: word | append: 'es '
+      if ending_1 == 'y'
+        assign stem = word | remove_last: 'y'
+        assign forms = forms | append: stem | append: 'ies '
+      endif
+    endif
+  endif
+
+  echo forms
+-%}

@@ -17,7 +17,24 @@
       data-search-results
     >
       {% if predictive_search.performed %}
-        {% assign search_results_count = predictive_search.resources.products.size
+        {%- liquid
+          # Exact matches only (Theme settings > Search): list only products whose name, brand or type has the words
+          # typed, main products before accessories
+          assign search_products = predictive_search.resources.products
+          if settings.search_results_match == 'exact'
+            capture product_ranks
+              render 'search-matching-products', products: search_products, terms: predictive_search.terms, filter: true, order: settings.search_main_products_first
+            endcapture
+            assign product_ranks = product_ranks | split: ','
+            assign search_products = '' | split: ''
+            for product_rank in product_ranks
+              assign product_id = product_rank | split: ':' | first | strip | times: 1
+              assign matching_product = predictive_search.resources.products | where: 'id', product_id
+              assign search_products = search_products | concat: matching_product
+            endfor
+          endif
+        -%}
+        {% assign search_results_count = search_products.size
           | plus: predictive_search.resources.pages.size
           | plus: predictive_search.resources.articles.size
           | plus: predictive_search.resources.collections.size
@@ -65,10 +82,10 @@
         {% endif %}
 
         {%- if search_results_count > 0 -%}
-          {% if predictive_search.resources.products.size > 0 %}
+          {% if search_products.size > 0 %}
             {%- liquid
               assign title = 'content.search_results_resource_products' | t
-              assign products = predictive_search.resources.products
+              assign products = search_products
               render 'predictive-search-products-list', title: title, products: products
             -%}
           {% endif %}
@@ -125,6 +142,10 @@
 
       {% if predictive_search.performed %}
         {%- if search_results_count > 0 -%}
+          {% comment %}
+            Enter opens the result directly only when Shopify found just one. Exact matches can leave one product
+            from a longer list, and Enter then goes to the results page with every exact match.
+          {% endcomment %}
           {% assign total_results = predictive_search.resources.products.size
             | plus: predictive_search.resources.collections.size
             | plus: predictive_search.resources.pages.size
@@ -132,8 +153,8 @@
           %}
           {% assign single_result_url = null %}
           {% if total_results == 1 %}
-            {% if predictive_search.resources.products.size == 1 %}
-              {% assign single_result_url = predictive_search.resources.products.first.url %}
+            {% if predictive_search.resources.products.size == 1 and search_products.size == 1 %}
+              {% assign single_result_url = search_products.first.url %}
             {% elsif predictive_search.resources.collections.size == 1 %}
               {% assign single_result_url = predictive_search.resources.collections.first.url %}
             {% elsif predictive_search.resources.pages.size == 1 %}
