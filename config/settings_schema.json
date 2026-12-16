@@ -1326,6 +1326,104 @@
     ]
   },
   {
+    "name": "t:names.christmas",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "t:info.christmas_touches"
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_top_bar_snow",
+        "label": "t:settings.christmas_top_bar_snow",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_menu_snow_edge",
+        "label": "t:settings.christmas_menu_snow_edge",
+        "info": "t:info.christmas_menu_bar",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_menu_lights",
+        "label": "t:settings.christmas_menu_lights",
+        "info": "t:info.christmas_menu_bar",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_footer_snow_edge",
+        "label": "t:settings.christmas_footer_snow_edge",
+        "default": false
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_page_snow",
+        "label": "t:settings.christmas_page_snow",
+        "default": false
+      },
+      {
+        "type": "select",
+        "id": "christmas_page_snow_pages",
+        "label": "t:settings.christmas_page_snow_pages",
+        "options": [
+          {
+            "value": "all",
+            "label": "t:options.all_pages"
+          },
+          {
+            "value": "home",
+            "label": "t:options.home_page_only"
+          }
+        ],
+        "default": "all",
+        "visible_if": "{{ settings.christmas_page_snow }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_logo_hat",
+        "label": "t:settings.christmas_logo_hat",
+        "info": "t:info.christmas_logo_hat",
+        "default": false
+      },
+      {
+        "type": "range",
+        "id": "christmas_logo_hat_size",
+        "label": "t:settings.christmas_logo_hat_size",
+        "min": 5,
+        "max": 30,
+        "step": 0.5,
+        "unit": "%",
+        "default": 10.5,
+        "visible_if": "{{ settings.christmas_logo_hat }}"
+      },
+      {
+        "type": "range",
+        "id": "christmas_logo_hat_left",
+        "label": "t:settings.christmas_logo_hat_left",
+        "min": 0,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "default": 6,
+        "visible_if": "{{ settings.christmas_logo_hat }}"
+      },
+      {
+        "type": "range",
+        "id": "christmas_logo_hat_top",
+        "label": "t:settings.christmas_logo_hat_top",
+        "min": -10,
+        "max": 10,
+        "step": 0.5,
+        "unit": "%",
+        "default": -1.5,
+        "visible_if": "{{ settings.christmas_logo_hat }}"
+      }
+    ]
+  },
+  {
     "name": "t:names.cash_out_tab",
     "settings": [
       {
