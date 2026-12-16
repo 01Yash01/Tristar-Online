@@ -1,36 +1,72 @@
 /**
- * Refreshes the delivery window that Liquid rendered, because a cached page can be a day old.
+ * Refreshes the delivery dates that Liquid rendered, because a cached page can be a day old.
  * Counts business days (Monday to Friday) from the shopper's today; public holidays are not skipped.
+ * A date is rewritten only when the shopper's day differs from the rendered one. With the block's
+ * "Before Christmas" setting, a tile whose latest date is on or before 24 December says so.
  */
 class DeliveryEstimate extends HTMLElement {
   connectedCallback() {
-    const minDays = Number(this.dataset.minDays);
-    const maxDays = Number(this.dataset.maxDays);
-    const start = this.querySelector('[data-delivery-start]');
-    const end = this.querySelector('[data-delivery-end]');
-
-    if (!(start instanceof HTMLTimeElement) || !(end instanceof HTMLTimeElement)) return;
-    if (!Number.isInteger(minDays) || !Number.isInteger(maxDays) || minDays < 1 || maxDays < minDays) return;
-
-    const format = createFormat(this.dataset.locale);
+    const names = createNames(this.dataset.locale);
     const today = new Date();
+    const { arrives, beforeChristmas } = this.dataset;
 
-    update(start, addBusinessDays(today, minDays), format);
-    update(end, addBusinessDays(today, maxDays), format);
+    for (const option of this.querySelectorAll('[data-delivery-option]')) {
+      if (!(option instanceof HTMLElement)) continue;
+
+      const minDays = Number(option.dataset.minDays);
+      const maxDays = Number(option.dataset.maxDays);
+      const start = option.querySelector('[data-delivery-start]');
+      const end = option.querySelector('[data-delivery-end]');
+
+      if (!(end instanceof HTMLTimeElement)) continue;
+      if (!Number.isInteger(minDays) || !Number.isInteger(maxDays) || minDays < 1 || maxDays < minDays) continue;
+
+      const endDate = addBusinessDays(today, maxDays);
+      update(end, endDate, true, names);
+
+      if (arrives && beforeChristmas) {
+        const isBeforeChristmas = endDate.getMonth() === 11 && endDate.getDate() <= 24;
+        const when = option.querySelector('.delivery-estimate__when');
+
+        if (when && option.classList.contains(CHRISTMAS_CLASS) !== isBeforeChristmas) {
+          option.classList.toggle(CHRISTMAS_CLASS, isBeforeChristmas);
+          when.textContent = isBeforeChristmas ? beforeChristmas : arrives;
+        }
+      }
+
+      if (start instanceof HTMLTimeElement) {
+        const startDate = addBusinessDays(today, minDays);
+        const sameMonth =
+          startDate.getMonth() === endDate.getMonth() && startDate.getFullYear() === endDate.getFullYear();
+        update(start, startDate, !sameMonth, names);
+      }
+    }
   }
 }
 
+const CHRISTMAS_CLASS = 'delivery-estimate__option--before-christmas';
+
+/**
+ * @typedef {object} DateNames
+ * @property {Intl.DateTimeFormat} weekday - Short weekday names, such as `Fri`.
+ * @property {Intl.DateTimeFormat} month - Short month names, such as `Dec`.
+ */
+
 /**
  * @param {string | undefined} locale - A locale such as `en-AU`.
- * @returns {Intl.DateTimeFormat}
+ * @returns {DateNames}
  */
-function createFormat(locale) {
-  const options = /** @type {const} */ ({ weekday: 'short', day: 'numeric', month: 'short' });
-
+function createNames(locale) {
   try {
-    return new Intl.DateTimeFormat(locale, options);
+    return {
+      weekday: new Intl.DateTimeFormat(locale, { weekday: 'short' }),
+      month: new Intl.DateTimeFormat(locale, { month: 'short' }),
+    };
   } catch {
-    return new Intl.DateTimeFormat(undefined, options);
+    return {
+      weekday: new Intl.DateTimeFormat(undefined, { weekday: 'short' }),
+      month: new Intl.DateTimeFormat(undefined, { month: 'short' }),
+    };
   }
 }
 
@@ -53,15 +89,21 @@ function addBusinessDays(from, days) {
 }
 
 /**
+ * Shows a date as `Fri 18` or `Fri 18 Dec`, matching the Liquid format.
  * @param {HTMLTimeElement} element - The element to update.
  * @param {Date} date - The date to show.
- * @param {Intl.DateTimeFormat} format - The display format.
+ * @param {boolean} withMonth - Whether to add the month.
+ * @param {DateNames} names - The weekday and month formats.
  */
-function update(element, date, format) {
+function update(element, date, withMonth, names) {
   const pad = (/** @type {number} */ value) => String(value).padStart(2, '0');
+  const isoDate = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-  element.dateTime = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  element.textContent = format.format(date);
+  if (element.dateTime === isoDate) return;
+
+  const month = withMonth ? ` ${names.month.format(date)}` : '';
+  element.dateTime = isoDate;
+  element.textContent = `${names.weekday.format(date)} ${date.getDate()}${month}`;
 }
 
 if (!customElements.get('delivery-estimate')) {
