@@ -349,7 +349,9 @@
                 "icon": "truck",
                 "label": "Estimated delivery",
                 "min_days": 5,
-                "max_days": 7,
+                "max_days": 8,
+                "christmas_look": true,
+                "christmas_message": true,
                 "countries": "AU",
                 "padding-block-start": 0,
                 "padding-block-end": 0,
@@ -1593,7 +1595,7 @@
                 "text": {
                   "type": "text",
                   "settings": {
-                    "text": "<p>In-stock items are dispatched within 1–2 business days. Standard shipping is free anywhere in Australia and usually takes 3–7 business days, or choose Express at checkout for 2–3 business days.</p>",
+                    "text": "<p>In-stock items are dispatched within 1–2 business days. Standard shipping is free anywhere in Australia and usually takes 4–7 business days, or choose Express at checkout for 2–3 business days.</p>",
                     "width": "100%",
                     "max_width": "none",
                     "alignment": "left",
