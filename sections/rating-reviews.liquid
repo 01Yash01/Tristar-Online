@@ -120,12 +120,14 @@
                 role="img"
                 aria-label="{{ 'accessibility.review_rating' | t: rating: review.rating }}"
               ></span>
-              <time
-                datetime="{{ review.created_at }}"
-                data-relative-time
-              >
-                {{- review.created_at | date: '%-d %b %Y' -}}
-              </time>
+              {%- if settings.rating_badge_show_dates -%}
+                <time
+                  datetime="{{ review.created_at }}"
+                  data-relative-time
+                >
+                  {{- review.created_at | date: '%-d %b %Y' -}}
+                </time>
+              {%- endif -%}
               {%- if review.verified_buyer -%}
                 <span class="rating-review__verified">
                   {{- verified_icon -}}
@@ -258,29 +260,33 @@
             {{- review.product_title | escape -}}
           </a>
         {%- endif -%}
-        <p class="rating-popup__foot">
-          {%- if review.verified_buyer -%}
-            <span class="rating-popup__verified">
-              {{- verified_icon -}}
-              {{- 'content.store_review_verified' | t -}}
-            </span>
-          {%- endif -%}
-          <time
-            datetime="{{ review.created_at }}"
-            data-relative-time
-          >
-            {{- review.created_at | date: '%-d %b %Y' -}}
-          </time>
-          {%- if settings.rating_badge_enabled -%}
-            <button
-              type="button"
-              class="rating-popup__more"
-              on:click="#RatingBadge/showDialog"
-            >
-              {{- 'content.store_reviews_read_more' | t -}}
-            </button>
-          {%- endif -%}
-        </p>
+        {%- if review.verified_buyer or settings.rating_badge_show_dates or settings.rating_badge_enabled -%}
+          <p class="rating-popup__foot">
+            {%- if review.verified_buyer -%}
+              <span class="rating-popup__verified">
+                {{- verified_icon -}}
+                {{- 'content.store_review_verified' | t -}}
+              </span>
+            {%- endif -%}
+            {%- if settings.rating_badge_show_dates -%}
+              <time
+                datetime="{{ review.created_at }}"
+                data-relative-time
+              >
+                {{- review.created_at | date: '%-d %b %Y' -}}
+              </time>
+            {%- endif -%}
+            {%- if settings.rating_badge_enabled -%}
+              <button
+                type="button"
+                class="rating-popup__more"
+                on:click="#RatingBadge/showDialog"
+              >
+                {{- 'content.store_reviews_read_more' | t -}}
+              </button>
+            {%- endif -%}
+          </p>
+        {%- endif -%}
       </div>
     </div>
   {%- endfor -%}

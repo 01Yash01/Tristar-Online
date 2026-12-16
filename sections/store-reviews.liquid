@@ -2,9 +2,10 @@
   Section contract.
   The store reviews page. A heading sits above two columns: a colored rating summary (score, a star
   breakdown that filters the list, and trust figures) stays in view beside customer photos and the
-  review list, and the summary stacks on top on narrow screens. The newest 25 reviews render here
-  from the Judge.me shop metafields, so they show without JavaScript and search engines can read
-  them. `assets/store-reviews.js` loads the rest, other sort orders and star filters from Judge.me's
+  review list, and the summary stacks on top on narrow screens. The newest 25 reviews come with the
+  page from the Judge.me shop metafields, so they show without JavaScript and search engines can
+  read them; with the default sort set to highest rated, the 5-star ones show first and the others
+  wait in a `<noscript>` list. `assets/store-reviews.js` loads the rest, other sort orders and star filters from Judge.me's
   public review feed (the one its free All Reviews widget reads), and opens customer photos in a
   viewer. Reviews about another store's products, shared through a Judge.me store group, are left
   out (`snippets/review-from-other-store.liquid`). Card markup is `snippets/store-review-card.liquid`;
@@ -48,8 +49,12 @@
 
   # Judge.me shares reviews across a store group; reviews about another store's products are skipped.
   # The script gets their IDs so its paging still counts them as seen.
+  # Sorted by rating, only the 5-star reviews render here: they are the start of that order. The rest
+  # of the newest reviews would not be, so the script loads them from the feed with "Show more".
+  assign default_sort = section.settings.default_sort
   assign other_store_ids = ''
   assign other_store_count = 0
+  assign lower_count = 0
   for review in reviews
     capture other_store
       render 'review-from-other-store', review: review
@@ -57,9 +62,11 @@
     if other_store != blank and review.uuid != blank
       assign other_store_ids = other_store_ids | append: review.uuid | append: ' '
       assign other_store_count = other_store_count | plus: 1
+    elsif default_sort == 'highest' and review.rating < 5
+      assign lower_count = lower_count | plus: 1
     endif
   endfor
-  assign shown_count = reviews.size | minus: other_store_count
+  assign shown_count = reviews.size | minus: other_store_count | minus: lower_count
   assign shown_total = review_count | minus: other_store_count | at_least: shown_count
 
   assign heading = section.settings.heading | default: page.title
@@ -144,6 +151,7 @@
   data-shop-domain="{{ shop.permanent_domain }}"
   data-shop-hosts="{{ shop.domain | escape }} {{ shop.permanent_domain | escape }}"
   data-other-store-ids="{{ other_store_ids | strip | escape }}"
+  data-default-sort="{{ default_sort }}"
   data-total="{{ review_count }}"
   data-counts="{{ counts }}"
   data-showing-one="{{ 'content.store_reviews_showing' | t: count: 1, shown: '[shown]', total: '[total]' }}"
@@ -354,11 +362,20 @@
                   >
                     <option
                       value="newest"
-                      selected
+                      {% if default_sort == 'newest' %}
+                        selected
+                      {% endif %}
                     >
                       {{- 'content.store_reviews_sort_newest' | t -}}
                     </option>
-                    <option value="highest">{{ 'content.store_reviews_sort_highest' | t }}</option>
+                    <option
+                      value="highest"
+                      {% if default_sort == 'highest' %}
+                        selected
+                      {% endif %}
+                    >
+                      {{- 'content.store_reviews_sort_highest' | t -}}
+                    </option>
                     <option value="lowest">{{ 'content.store_reviews_sort_lowest' | t }}</option>
                     <option value="photos">{{ 'content.store_reviews_sort_photos' | t }}</option>
                   </select>
@@ -378,12 +395,39 @@
               ref="list"
             >
               {%- for review in reviews -%}
-                {%- if review.uuid != blank and other_store_ids contains review.uuid -%}
-                  {%- continue -%}
-                {%- endif -%}
+                {%- liquid
+                  if review.uuid != blank and other_store_ids contains review.uuid
+                    continue
+                  endif
+                  if default_sort == 'highest' and review.rating < 5
+                    continue
+                  endif
+                -%}
                 {% render 'store-review-card', review: review, section_id: section.id %}
               {%- endfor -%}
             </ul>
+
+            {%- comment -%} Without JavaScript there is no "Show more", so the lower ratings follow here {%- endcomment -%}
+            {%- if lower_count > 0 -%}
+              <noscript>
+                <ul
+                  class="store-reviews__list"
+                  role="list"
+                >
+                  {%- for review in reviews -%}
+                    {%- liquid
+                      if review.uuid != blank and other_store_ids contains review.uuid
+                        continue
+                      endif
+                      if review.rating >= 5
+                        continue
+                      endif
+                    -%}
+                    {% render 'store-review-card', review: review, section_id: section.id %}
+                  {%- endfor -%}
+                </ul>
+              </noscript>
+            {%- endif -%}
 
             <p
               class="store-reviews__empty"
@@ -1589,6 +1633,22 @@
       "id": "show_photos",
       "label": "t:settings.show_customer_photos",
       "default": true
+    },
+    {
+      "type": "select",
+      "id": "default_sort",
+      "label": "t:settings.default_sort",
+      "options": [
+        {
+          "value": "highest",
+          "label": "t:options.highest_rated"
+        },
+        {
+          "value": "newest",
+          "label": "t:options.most_recent"
+        }
+      ],
+      "default": "highest"
     },
     {
       "type": "header",
