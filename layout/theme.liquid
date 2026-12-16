@@ -160,7 +160,10 @@
         {{ content_for_layout }}
       </main>
 
-      <footer>
+      <footer{% if settings.christmas_footer_snow_edge %} class="christmas-edge-host"{% endif %}>
+        {%- if settings.christmas_footer_snow_edge -%}
+          {% render 'christmas-decor', part: 'edge', modifier: 'deep' %}
+        {%- endif -%}
         {% sections 'footer-group' %}
       </footer>
     </div>
@@ -183,6 +186,11 @@
     {% endif %}
     {% render 'cashout-deals-tab' %}
     {% render 'rating-badge' %}
+    {%- if settings.christmas_page_snow -%}
+      {%- if settings.christmas_page_snow_pages == 'all' or template.name == 'index' -%}
+        {% render 'christmas-decor', part: 'sky' %}
+      {%- endif -%}
+    {%- endif -%}
     {%- comment -%} The Frequently Bought Together app embed builds its widget on product pages {%- endcomment -%}
     {%- if template.name == 'product' and settings.fbt_restyle -%}
       {% render 'frequently-bought-styles' %}

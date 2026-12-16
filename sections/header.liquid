@@ -497,6 +497,15 @@
         <div class="header__columns spacing-style">
           {{ content }}
         </div>
+        {%- comment -%} Christmas touches on the menu bar row; it is hidden on phones {%- endcomment -%}
+        {%- if row == 'bottom' -%}
+          {%- if settings.christmas_menu_snow_edge -%}
+            {% render 'christmas-decor', part: 'edge' %}
+          {%- endif -%}
+          {%- if settings.christmas_menu_lights -%}
+            {% render 'christmas-decor', part: 'lights' %}
+          {%- endif -%}
+        {%- endif -%}
       </div>
     {% endif %}
   {% endfor %}

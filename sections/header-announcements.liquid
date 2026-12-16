@@ -12,7 +12,7 @@
 
 <div class="section-background color-custom-{{ section.id }}"></div>
 <aside
-  class="announcement-bar spacing-style section section--{{ section.settings.section_width }} color-custom-{{ section.id }}"
+  class="announcement-bar spacing-style section section--{{ section.settings.section_width }} color-custom-{{ section.id }}{% if settings.christmas_top_bar_snow %} christmas-snow-host{% endif %}"
   style="{% render 'spacing-padding', settings: section.settings %}; --border-bottom-width: {{ section.settings.divider_width }}px;{% if section.settings.divider_color != blank %} --color-border: {{ section.settings.divider_color }};{% endif %}"
 >
   {% liquid
@@ -38,6 +38,9 @@
       {% content_for 'blocks' %}
     </div>
   </announcement-bar-component>
+  {%- if settings.christmas_top_bar_snow -%}
+    {% render 'christmas-decor', part: 'snowfall' %}
+  {%- endif -%}
 </aside>
 
 {% stylesheet %}

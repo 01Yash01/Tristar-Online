@@ -51,9 +51,27 @@
     assign inverse_logo_style = '--header-logo-image-width: ' | append: inverse_logo_width | append: 'px;' | append: '--header-logo-image-width-mobile: ' | append: inverse_logo_width_mobile | append: 'px; --header-logo-image-height: ' | append: settings.logo_height | append: 'px; --header-logo-image-height-mobile: ' | append: settings.logo_height_mobile | append: 'px;'
   %}
 
+  {%- liquid
+    # The Christmas hat needs a logo picture to sit on
+    assign show_hat = false
+    if settings.christmas_logo_hat and settings.logo != blank
+      assign show_hat = true
+    endif
+
+    assign logo_container_class = ''
+    if use_inverse_logo
+      assign logo_container_class = 'header-logo__solid-header-image-container'
+    endif
+    if show_hat
+      assign logo_container_class = logo_container_class | append: ' christmas-hat-host' | strip
+    endif
+  -%}
   <span
-    {% if use_inverse_logo %}
-      class="header-logo__solid-header-image-container"
+    {% if logo_container_class != blank %}
+      class="{{ logo_container_class }}"
+    {% endif %}
+    {% if show_hat %}
+      style="--christmas-hat-size: {{ settings.christmas_logo_hat_size }}%; --christmas-hat-left: {{ settings.christmas_logo_hat_left }}%; --christmas-hat-top: {{ settings.christmas_logo_hat_top }}%; --christmas-logo-aspect: {{ settings.logo.aspect_ratio }};"
     {% endif %}
     data-testid="header-logo"
   >
@@ -65,6 +83,9 @@
       text_fallback: shop.name,
       style: logo_style
     %}
+    {%- if show_hat -%}
+      {% render 'christmas-decor', part: 'hat' %}
+    {%- endif -%}
   </span>
 
   {% if use_inverse_logo %}
