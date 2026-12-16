@@ -1844,6 +1844,31 @@
       },
       {
         "type": "checkbox",
+        "id": "badge_clearance_enabled",
+        "label": "t:settings.badge_clearance_enabled",
+        "info": "t:info.badge_clearance_enabled",
+        "default": true
+      },
+      {
+        "type": "range",
+        "id": "badge_clearance_min_percent",
+        "min": 20,
+        "max": 90,
+        "step": 1,
+        "unit": "%",
+        "label": "t:settings.badge_clearance_min_percent",
+        "default": 45,
+        "visible_if": "{{ settings.badge_clearance_enabled }}"
+      },
+      {
+        "type": "text",
+        "id": "badge_clearance_text",
+        "label": "t:settings.badge_clearance_text",
+        "default": "Clearance sale",
+        "visible_if": "{{ settings.badge_clearance_enabled }}"
+      },
+      {
+        "type": "checkbox",
         "id": "badge_new_enabled",
         "label": "t:settings.badge_new_enabled",
         "default": true
