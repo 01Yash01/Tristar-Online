@@ -39,9 +39,9 @@ const SORT_PARAMS = {
  */
 
 /**
- * The store reviews page. The section renders the newest reviews; this component loads the rest,
- * other sort orders and star filters from Judge.me's feed, clamps long reviews behind "Read more",
- * and shows customer photos in a viewer.
+ * The store reviews page. The section renders the first reviews of the default sort order; this
+ * component loads the rest, other sort orders and star filters from Judge.me's feed, clamps long
+ * reviews behind "Read more", and shows customer photos in a viewer.
  *
  * Feed reviews are read out of the feed's HTML in an inert document, and cards are built from the
  * section's `<template>` using text and checked URLs only, so nothing from the feed is inserted as
@@ -73,7 +73,7 @@ class StoreReviewsComponent extends Component {
 
   #sort = 'newest';
 
-  /** Last feed page shown */
+  /** Last feed page shown in full, so "Show more" loads the one after it */
   #page = 1;
 
   /** Reviews in the current view, according to Judge.me */
@@ -131,7 +131,12 @@ class StoreReviewsComponent extends Component {
     for (const card of list.querySelectorAll('.store-review[data-review-id]')) {
       if (card instanceof HTMLElement && card.dataset.reviewId) this.#ids.add(card.dataset.reviewId);
     }
-    this.#complete = this.#ids.size < PAGE_SIZE || this.#ids.size >= this.#total;
+
+    // Sorted by rating, the section holds only the 5-star part of the feed's first page, so
+    // "Show more" starts with that page and adds what is missing from it
+    this.#sort = this.dataset.defaultSort === 'highest' ? 'highest' : 'newest';
+    this.#page = this.#sort === 'highest' ? 0 : 1;
+    this.#complete = this.#ids.size >= this.#total || (this.#page === 1 && this.#ids.size < PAGE_SIZE);
 
     // Controls that only work with this script
     for (const button of filters ?? []) button.disabled = false;
@@ -329,6 +334,12 @@ class StoreReviewsComponent extends Component {
     this.#page = page;
     this.#total = Math.max(total ?? (append ? this.#total : this.#expectedTotal()), this.#ids.size);
     this.#complete = reviews.length < PAGE_SIZE || this.#ids.size >= this.#total;
+
+    // A page the section already showed in full adds nothing, so go on to the next one
+    if (append && !cards.length && !this.#complete) {
+      this.#load(page + 1, true);
+      return;
+    }
 
     if (more) more.hidden = this.#complete;
     if (empty) empty.hidden = this.#ids.size > this.#skipped.size;
