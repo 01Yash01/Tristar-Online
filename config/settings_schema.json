@@ -1593,6 +1593,14 @@
         "visible_if": "{{ settings.rating_badge_enabled or settings.rating_popups_enabled }}"
       },
       {
+        "type": "checkbox",
+        "id": "rating_badge_show_dates",
+        "label": "t:settings.show_review_dates",
+        "info": "t:info.show_review_dates",
+        "default": false,
+        "visible_if": "{{ settings.rating_badge_enabled or settings.rating_popups_enabled }}"
+      },
+      {
         "type": "header",
         "content": "t:content.review_popups"
       },
