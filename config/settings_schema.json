@@ -1383,6 +1383,52 @@
       },
       {
         "type": "checkbox",
+        "id": "christmas_more_snow",
+        "label": "t:settings.christmas_more_snow",
+        "info": "t:info.christmas_more_snow",
+        "default": false,
+        "visible_if": "{{ settings.christmas_page_snow }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_snow_pile",
+        "label": "t:settings.christmas_snow_pile",
+        "info": "t:info.christmas_snow_pile",
+        "default": false,
+        "visible_if": "{{ settings.christmas_page_snow }}"
+      },
+      {
+        "type": "range",
+        "id": "christmas_snow_pile_height",
+        "label": "t:settings.christmas_snow_pile_height",
+        "min": 10,
+        "max": 40,
+        "step": 2,
+        "unit": "px",
+        "default": 30,
+        "visible_if": "{{ settings.christmas_page_snow and settings.christmas_snow_pile }}"
+      },
+      {
+        "type": "range",
+        "id": "christmas_snow_pile_minutes",
+        "label": "t:settings.christmas_snow_pile_minutes",
+        "min": 1,
+        "max": 10,
+        "step": 1,
+        "unit": "min",
+        "default": 3,
+        "visible_if": "{{ settings.christmas_page_snow and settings.christmas_snow_pile }}"
+      },
+      {
+        "type": "checkbox",
+        "id": "christmas_snow_stop_button",
+        "label": "t:settings.christmas_snow_stop_button",
+        "info": "t:info.christmas_snow_stop_button",
+        "default": true,
+        "visible_if": "{{ settings.christmas_page_snow and settings.christmas_snow_pile }}"
+      },
+      {
+        "type": "checkbox",
         "id": "christmas_logo_hat",
         "label": "t:settings.christmas_logo_hat",
         "info": "t:info.christmas_logo_hat",
