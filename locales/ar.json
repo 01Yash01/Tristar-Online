@@ -244,6 +244,8 @@
     "breadcrumb_home": "Home",
     "delivery_estimate_arrives": "Arrives",
     "delivery_estimate_before_christmas": "Before Christmas",
+    "christmas_stop_snow": "Stop snow",
+    "christmas_start_snow": "Let it snow",
     "delivery_estimate_range_html": "{{ start }} – {{ end }}",
     "price_savings": "Save {{ amount }} ({{ percent }}%)",
     "condition_new": "Brand new",
