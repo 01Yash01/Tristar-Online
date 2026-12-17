@@ -188,7 +188,16 @@
     {% render 'rating-badge' %}
     {%- if settings.christmas_page_snow -%}
       {%- if settings.christmas_page_snow_pages == 'all' or template.name == 'index' -%}
-        {% render 'christmas-decor', part: 'sky' %}
+        {%- liquid
+          assign sky_modifier = blank
+          if settings.christmas_more_snow
+            assign sky_modifier = 'more'
+          endif
+        -%}
+        {% render 'christmas-decor', part: 'sky', modifier: sky_modifier %}
+        {%- if settings.christmas_snow_pile -%}
+          {% render 'christmas-decor', part: 'pile', height: settings.christmas_snow_pile_height, minutes: settings.christmas_snow_pile_minutes, stop_button: settings.christmas_snow_stop_button %}
+        {%- endif -%}
       {%- endif -%}
     {%- endif -%}
     {%- comment -%} The Frequently Bought Together app embed builds its widget on product pages {%- endcomment -%}

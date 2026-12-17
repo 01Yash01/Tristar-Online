@@ -1,17 +1,24 @@
 {%- doc -%}
-  Renders one seasonal Christmas decoration and owns the styles of all of them. The decorations are made
-  with CSS only (no script draws them), ignore clicks and taps, are hidden from assistive technology and
-  stay still for shoppers who reduce motion. The Christmas group in theme settings decides where each is
-  rendered; the caller adds the host class the decoration needs.
+  Renders one seasonal Christmas decoration and owns the styles of all of them. The decorations ignore
+  clicks and taps, are hidden from assistive technology and stay still for shoppers who reduce motion.
+  All but the snow pile are made with CSS only; assets/christmas-pile.js draws the pile. The Christmas
+  group in theme settings decides where each is rendered; the caller adds the host class the decoration
+  needs.
 
   @param {string} part - The decoration: 'snowfall' (snow falling inside a host with the
     christmas-snow-host class), 'edge' (a wavy snow edge along the top of a positioned host), 'lights'
-    (fairy lights hanging under a positioned host), 'sky' (light snow over the whole page) or 'hat' (a Santa
-    hat on the logo, inside a host with the christmas-hat-host class).
-  @param {string} [modifier] - 'deep' gives the edge a deeper wave.
+    (fairy lights hanging under a positioned host), 'sky' (light snow over the whole page), 'pile' (snow
+    that builds up along the bottom of the screen and can be swept with the mouse, on screens at least
+    750px wide) or 'hat' (a Santa hat on the logo, inside a host with the christmas-hat-host class).
+  @param {string} [modifier] - 'deep' gives the edge a deeper wave; 'more' adds a sky layer that fades in
+    over the first 2 minutes of a visit, doubling the snow.
+  @param {number} [height] - The highest the pile grows, in pixels. Defaults to 30.
+  @param {number} [minutes] - Minutes of a visit until the pile is full. Defaults to 3.
+  @param {boolean} [stop_button] - Whether the pile shows a Stop snow button.
 
   @example
   {% render 'christmas-decor', part: 'edge', modifier: 'deep' %}
+  {% render 'christmas-decor', part: 'pile', height: 30, minutes: 3, stop_button: true %}
 {%- enddoc -%}
 
 {%- case part -%}
@@ -47,7 +54,78 @@
       <div class="christmas-sky__sway">
         <div class="christmas-sky__near"></div>
       </div>
+      {%- if modifier == 'more' -%}
+        <div class="christmas-sky__sway christmas-sky__sway--alt">
+          <div class="christmas-sky__more"></div>
+        </div>
+      {%- endif -%}
     </div>
+    <script>
+      // Times the visit, so extra snow carries on from page to page, and keeps the snow stopped for
+      // shoppers who pressed Stop snow
+      (function () {
+        try {
+          if (localStorage.getItem('christmas-snow-still') === '1') {
+            document.documentElement.classList.add('christmas-still');
+          }
+          var now = Date.now();
+          var start = Number(sessionStorage.getItem('christmas-snow-start'));
+          if (!start || start > now) {
+            start = now;
+            sessionStorage.setItem('christmas-snow-start', String(now));
+          }
+          var sky = document.currentScript.previousElementSibling;
+          sky.style.setProperty('--christmas-snow-elapsed', Math.round((now - start) / 1000) + 's');
+        } catch (error) {
+          // Storage can be blocked; the extra snow then starts again on each page
+        }
+      })();
+    </script>
+  {%- when 'pile' -%}
+    {%- liquid
+      assign pile_height = height | default: 30
+      assign pile_minutes = minutes | default: 3
+      assign stop_label = 'content.christmas_stop_snow' | t
+      assign start_label = 'content.christmas_start_snow' | t
+    -%}
+    <script
+      src="{{ 'christmas-pile.js' | asset_url }}"
+      type="module"
+      fetchpriority="low"
+    ></script>
+    <christmas-pile
+      class="christmas-pile"
+      data-height="{{ pile_height }}"
+      data-minutes="{{ pile_minutes }}"
+      style="--christmas-pile-height: {{ pile_height }}px;"
+    >
+      <canvas
+        class="christmas-pile__canvas"
+        aria-hidden="true"
+      ></canvas>
+      {%- if stop_button -%}
+        <button
+          type="button"
+          class="christmas-pile__button"
+          data-stop-label="{{ stop_label | escape }}"
+          data-start-label="{{ start_label | escape }}"
+        >
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+          >
+            <path d="M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6.2 2.6 8 4.2l1.8-1.6M6.2 13.4 8 11.8l1.8 1.6"/>
+          </svg>
+          <span class="christmas-pile__label">{{ stop_label }}</span>
+        </button>
+      {%- endif -%}
+    </christmas-pile>
   {%- when 'hat' -%}
     <svg
       class="christmas-decor christmas-decor--hat"
@@ -151,7 +229,8 @@
   }
 
   .christmas-sky__far,
-  .christmas-sky__near {
+  .christmas-sky__near,
+  .christmas-sky__more {
     position: absolute;
     inset-inline: 0;
     will-change: transform;
@@ -171,7 +250,7 @@
 
   .christmas-sky__near {
     inset-block: -400px 0;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cg fill='%23fff' stroke='%230b1f44' stroke-opacity='.22' stroke-width='.8'%3E%3Ccircle cx='383' cy='24' r='2.2' opacity='0.79'/%3E%3Ccircle cx='241' cy='197' r='2.4' opacity='0.99'/%3E%3Ccircle cx='215' cy='132' r='2.2' opacity='0.86'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 400px 400px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cg fill='%23fff' stroke='%230b1f44' stroke-opacity='.22' stroke-width='.8'%3E%3Ccircle cx='383' cy='24' r='2.2' opacity='0.79'/%3E%3Ccircle cx='241' cy='197' r='2.4' opacity='0.99'/%3E%3Ccircle cx='215' cy='132' r='2.2' opacity='0.86'/%3E%3Ccircle cx='95' cy='300' r='2.3' opacity='0.9'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 400px 400px;
     animation: christmas-sky-near 14s linear infinite;
   }
 
@@ -195,6 +274,134 @@
     to {
       transform: translateX(12px);
     }
+  }
+
+  /* Extra snow that fades in over the first 2 minutes of a visit. The script after the sky sets how long
+     the visit has lasted, so the fade carries on from page to page instead of starting again. */
+  .christmas-sky__sway--alt {
+    animation-duration: 6.5s;
+    animation-direction: alternate-reverse;
+  }
+
+  .christmas-sky__more {
+    inset-block: -460px 0;
+    opacity: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='460'%3E%3Cg fill='%23fff' stroke='%230b1f44' stroke-opacity='.22' stroke-width='.8'%3E%3Ccircle cx='37' cy='402' r='1.6' opacity='0.85'/%3E%3Ccircle cx='118' cy='61' r='1.9' opacity='0.9'/%3E%3Ccircle cx='171' cy='288' r='1.5' opacity='0.8'/%3E%3Ccircle cx='243' cy='149' r='2.1' opacity='0.92'/%3E%3Ccircle cx='301' cy='377' r='1.7' opacity='0.86'/%3E%3Ccircle cx='352' cy='22' r='1.5' opacity='0.78'/%3E%3Ccircle cx='409' cy='233' r='2' opacity='0.9'/%3E%3Ccircle cx='77' cy='198' r='1.8' opacity='0.88'/%3E%3Ccircle cx='209' cy='446' r='1.6' opacity='0.82'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 460px 460px;
+    animation:
+      christmas-sky-more 20s linear infinite,
+      christmas-sky-more-in 120s linear forwards;
+    animation-delay: 0s, calc(var(--christmas-snow-elapsed, 0s) * -1);
+  }
+
+  @keyframes christmas-sky-more {
+    to {
+      transform: translateY(460px);
+    }
+  }
+
+  @keyframes christmas-sky-more-in {
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Snow piling up along the bottom of the screen; assets/christmas-pile.js draws it on the canvas. It
+     sits under floating buttons, popups and drawers, and only its Stop snow button takes clicks. The
+     canvas leaves room above the pile for snow that gets thrown. */
+  .christmas-pile {
+    display: none;
+  }
+
+  @media (min-width: 750px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+    .christmas-pile {
+      display: block;
+      position: fixed;
+      inset-inline-start: 0;
+      inset-block-end: 0;
+      z-index: var(--layer-heightened);
+      width: 100%;
+      height: calc(var(--christmas-pile-height, 30px) * 1.6 + 72px);
+      pointer-events: none;
+    }
+  }
+
+  .christmas-pile__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .christmas-pile__canvas {
+    transition:
+      opacity 0.4s ease,
+      visibility 0s;
+  }
+
+  /* At the end of a page the pile fades away so the footer's last links stay clear */
+  .christmas-pile--tucked .christmas-pile__canvas,
+  .christmas-pile--tucked .christmas-pile__button {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.4s ease,
+      visibility 0s 0.4s;
+  }
+
+  /* Centred with physical left, so it sits in the middle in every language */
+  .christmas-pile__button {
+    position: absolute;
+    inset-block-end: 6px;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 4px 12px 4px 10px;
+    border: 1px solid rgb(11 31 68 / 0.14);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.88);
+    box-shadow: 0 1px 4px rgb(11 31 68 / 0.12);
+    color: #0b1f44;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+    transform: translateX(-50%);
+    transition:
+      background-color var(--animation-speed, 0.2s) var(--animation-easing, ease),
+      opacity 0.4s ease,
+      visibility 0s;
+  }
+
+  .christmas-pile__button:hover {
+    background: rgb(255 255 255);
+  }
+
+  .christmas-pile__button:focus-visible {
+    outline: 2px solid #0b1f44;
+    outline-offset: 2px;
+  }
+
+  .christmas-pile__button svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  christmas-pile:not(:defined) .christmas-pile__button {
+    visibility: hidden;
+  }
+
+  /* Stop snow: the page snow and the pile go away and snow in the bars stands still */
+  .christmas-still .christmas-sky,
+  .christmas-still .christmas-pile__canvas {
+    display: none;
+  }
+
+  .christmas-still .christmas-decor--snowfall {
+    animation-play-state: paused;
   }
 
   /* The hat is placed on the logo picture itself, so it uses physical left in every language. Percent
