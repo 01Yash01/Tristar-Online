@@ -87,6 +87,8 @@
     "christmas_footer_snow_edge": true,
     "christmas_page_snow": true,
     "christmas_page_snow_pages": "all",
+    "christmas_more_snow": true,
+    "christmas_snow_pile": true,
     "christmas_logo_hat": true,
     "cash_out_tab_link": "https://cashoutdeals.com.au/deals",
     "cash_out_tab_style": "white",
